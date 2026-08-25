@@ -273,8 +273,13 @@ class StoryMixin:
         max_id = ""
         for _ in range(50):
             page = self.story_viewers_page(story_pk, max_id=max_id)
-            batch = page.get("users", []) or []
-            users.extend(batch)
+            batch = page.get("viewers") or page.get("users") or []
+            users.extend(
+                item["user"]
+                if isinstance(item, dict) and "user" in item
+                else item
+                for item in batch
+            )
             if amount and len(users) >= amount:
                 return users[:amount]
             max_id = page.get("next_max_id") or ""
