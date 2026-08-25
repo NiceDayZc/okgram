@@ -211,11 +211,13 @@ class UploadMixin:
         width: int = 0,
         height: int = 0,
         for_album: bool = False,
+        to_story: bool = False,
         waterfall_id: Optional[str] = None,
     ) -> Tuple[str, int, int, int]:
         """
         Upload the video bytes to rupload_igvideo and return (upload_id, width, height, duration_ms)
         If width/height/duration are not passed, try to detect them from the file (best-effort)
+        Set to_story for the story-specific upload product type
         """
         upload_id = upload_id or str(utils.now_ms())
         if not (width and height and duration_ms):
@@ -236,6 +238,14 @@ class UploadMixin:
         }
         if for_album:
             rupload_params["is_sidecar"] = "1"
+        if to_story:
+            rupload_params.update(
+                {
+                    "extract_cover_frame": "1",
+                    "content_tags": "has-overlay",
+                    "for_album": "1",
+                }
+            )
 
         data = Path(path).read_bytes()
         headers = self._rupload_headers(
@@ -699,10 +709,15 @@ class UploadMixin:
 
         last_exc: Optional[Exception] = None
         retries = self.VIDEO_CONFIGURE_RETRIES if is_video else 1
+        endpoint = (
+            "media/configure_to_story/?video=1"
+            if is_video
+            else "media/configure_to_story/"
+        )
         for _ in range(retries):
             try:
                 result = self.private_request(  # type: ignore[attr-defined]
-                    "media/configure_to_story/", data
+                    endpoint, data
                 )
                 media = result.get("media")
                 if media:
@@ -753,7 +768,11 @@ class UploadMixin:
     ) -> Dict[str, Any]:
         """Upload a video to a story (video_rupload + configure_to_story, retry waiting for transcode)"""
         upload_id, vw, vh, vdur = self.video_rupload(
-            path, duration_ms=duration_ms, width=width, height=height
+            path,
+            duration_ms=duration_ms,
+            width=width,
+            height=height,
+            to_story=True,
         )
         if thumbnail is not None:
             try:
